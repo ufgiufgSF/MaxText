@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MaxText — Votre espace d'écriture.</title>
+<style>
+/* ===================== THÈMES & BASE ===================== */
+:root{--bg:#e6e9ef;--panel:#fff;--panel2:#f4f6fa;--text:#1b2230;--muted:#5b6578;--border:#d5dbe5;--hover:#e8edf6;--accent:#2563eb;--shadow:0 10px 36px rgba(15,23,42,.18);color-scheme:light;font-family:"Segoe UI",Inter,system-ui,-apple-system,sans-serif}
+[data-theme=dark]{--bg:#0f1218;--panel:#1a1e26;--panel2:#212630;--text:#e8ebf1;--muted:#9aa4b6;--border:#2e3440;--hover:#2a303b;--accent:#4c8dff;--shadow:0 10px 36px rgba(0,0,0,.55);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-size:13px;overflow:hidden;transition:background .2s,color .2s}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+/* ===================== HEADER ===================== */
+.titlebar{display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;font-size:14px}
+.logo{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#4c8dff,#1d4ed8);color:#fff}
+.logo svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#docTitle{background:transparent;border:1px solid transparent;border-radius:6px;padding:4px 8px;font-weight:600;min-width:8ch;max-width:36vw}
+#docTitle:hover{border-color:var(--border)}
+#docTitle:focus{border-color:var(--accent);outline:none}
+.state{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}
+.state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c,#22c55e)}
+.state[data-s=saving]{--c:#eab308}.state[data-s=dirty]{--c:#f97316}
+.grow{flex:1}.actions{display:flex;gap:2px}
+.ib{position:relative;display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border:0;border-radius:6px;background:none;transition:background .12s}
+.ib:hover{background:var(--hover)}
+.ib.on{background:var(--hover);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ib.col::after{content:"";position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px;background:var(--c,currentColor)}
+.tx{font-weight:600;font-size:13px}
+
+/* ===================== MENUS ===================== */
+.menubar{display:flex;gap:2px;padding:2px 8px;background:var(--panel);border-bottom:1px solid var(--border);overflow-x:auto}
+.mbtn{border:0;background:none;padding:5px 10px;border-radius:6px;white-space:nowrap}
+.mbtn:hover,.mbtn[aria-expanded=true]{background:var(--hover)}
+.menu{position:fixed;z-index:60;display:none;min-width:250px;max-height:80vh;overflow:auto;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+.menu.open{display:block;animation:pop .12s ease-out}
+.mi{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:6px}
+.mi:hover,.mi:focus-visible{background:var(--hover)}
+.mi .ck{width:14px;color:var(--accent)}.mi .ml{flex:1}.mi .mk{color:var(--muted);font-size:11.5px}
+.msep{height:1px;background:var(--border);margin:5px 4px}
+
+/* ===================== TOOLBAR ===================== */
+.toolbar{display:flex;align-items:center;gap:2px;padding:5px 10px;background:var(--panel2);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:thin}
+.toolbar>*{flex:none}
+.toolbar select,.toolbar input{height:30px;border:1px solid var(--border);border-radius:6px;background:var(--panel);padding:0 6px}
+.toolbar input#tb-size{width:52px;text-align:center}
+.sep{width:1px;height:20px;background:var(--border);margin:0 6px}
+body.nodoc .toolbar{opacity:.45;pointer-events:none}
+body.no-toolbar .toolbar,body.no-status .statusbar{display:none}
+
+/* ===================== EDITOR ===================== */
+#workspace{position:relative;flex:1;min-height:0;display:flex}
+#stage{flex:1;overflow:auto;padding:28px 16px 80px;scroll-behavior:smooth}
+#page{--page-w:794px;--df:Arial;--ds:16px;--lh:1.5;width:var(--page-w);max-width:100%;min-height:calc(var(--page-w)*1.4142);margin:0 auto;padding:72px 80px;background:#fff;color:#1a1a1a;border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,.18),0 12px 40px rgba(0,0,0,.18);outline:none;font-family:var(--df),sans-serif;font-size:var(--ds);line-height:var(--lh);overflow-wrap:anywhere;caret-color:#2563eb}
+#page p{margin:0 0 .6em}
+#page h1{font-size:2em;margin:.6em 0 .3em;line-height:1.2}#page h2{font-size:1.5em;margin:.6em 0 .3em;line-height:1.25}#page h3{font-size:1.2em;margin:.6em 0 .3em}
+#page blockquote:not([style]){border-left:3px solid #2563eb;margin:1em 0;padding:.2em 1em;color:#4b5563;font-style:italic}
+#page pre{background:#f3f4f6;font:13.5px "Courier New",monospace;padding:12px 14px;border-radius:6px;white-space:pre-wrap;margin:.8em 0}
+#page table{border-collapse:collapse;width:100%;margin:1em 0}
+#page td,#page th{border:1px solid #c5cbd6;padding:6px 10px;min-width:40px;vertical-align:top;text-align:left}
+#page th{background:#eef2f8;font-weight:600}
+#page img{max-width:100%;height:auto;cursor:pointer}
+#page a{color:#2563eb;text-decoration:underline}
+#page hr{border:0;border-top:1px solid #c5cbd6;margin:1.2em 0}
+#page ul,#page ol{margin:.3em 0 .6em;padding-left:1.8em}
+#empty{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--bg)}
+#empty .logo{width:64px;height:64px;border-radius:18px}#empty .logo svg{width:34px;height:34px}
+#empty h1{margin:8px 0 0;font-size:26px}
+body.nodoc #empty{display:flex}body.nodoc #stage{visibility:hidden}
+#findpanel{position:absolute;top:10px;right:24px;z-index:20;display:none;flex-direction:column;gap:6px;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
+#findpanel.open{display:flex;animation:pop .12s ease-out}
+.frow{display:flex;align-items:center;gap:4px}
+.frow input[type=text]{width:190px;height:30px;border:1px solid var(--border);border-radius:6px;background:var(--panel2);padding:0 8px}
+#fcount{min-width:70px;text-align:center;color:var(--muted);font-size:12px}
+::highlight(find){background:#fde047;color:#000}::highlight(findcur){background:#fb923c;color:#000}
+#imgsel{position:fixed;z-index:30;pointer-events:none;border:2px solid #2563eb;border-radius:2px;display:none}
+#imgbar{position:fixed;z-index:31;display:none;gap:2px;padding:4px;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+
+/* ===================== STATUS BAR ===================== */
+.statusbar{display:flex;align-items:center;gap:16px;height:28px;padding:0 12px;background:var(--panel);border-top:1px solid var(--border);color:var(--muted);font-size:12px;overflow-x:auto;white-space:nowrap}
+.zoom{display:flex;align-items:center;gap:2px}
+.zoom select{height:22px;border:1px solid var(--border);border-radius:5px;background:var(--panel2)}
+.zoom .ib{height:22px;min-width:22px}
+
+/* ===================== MODALES / POPOVERS / TOASTS ===================== */
+.overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(5,8,14,.55);backdrop-filter:blur(2px);animation:fade .15s}
+.modal{width:min(92vw,440px);max-height:88vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);animation:pop .15s ease-out}
+.modal.wide{width:min(94vw,600px)}
+.mh{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px 18px}.mh h2{margin:0;font-size:16px}
+.mb{padding:6px 18px 14px;overflow:auto}.mb p{margin:.4em 0}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 16px}
+.btn{border:1px solid var(--border);background:var(--panel2);border-radius:8px;padding:7px 14px}
+.btn:hover{background:var(--hover)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.danger{background:#dc2626;border-color:#dc2626;color:#fff}.btn.ghost{background:none}
+.field{display:flex;flex-direction:column;gap:4px;margin:10px 0}.field label,.field>span{font-weight:600;font-size:12px;color:var(--muted)}
+.field input[type=text],.field input[type=number],.field select{height:34px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:0 10px}
+.inline{display:flex;gap:10px;align-items:center}.inline .field{flex:1}
+.seg{display:flex;gap:6px}.seg .btn.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+h3.sec{margin:16px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.dlist{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}
+.drow{display:flex;align-items:center;gap:2px;border-radius:8px;padding:2px 4px}.drow:hover{background:var(--hover)}.drow.cur{box-shadow:inset 0 0 0 1px var(--accent)}
+.dopen{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:none;text-align:left;padding:7px 8px}.dopen small{color:var(--muted)}
+.bigopts{display:grid;gap:8px}.bigopts .btn{text-align:left;padding:12px}.bigopts small{display:block;color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats div{background:var(--panel2);border-radius:10px;padding:12px}.stats b{display:block;font-size:22px}
+.symgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.symgrid button{height:36px;font-size:17px;border:1px solid var(--border);background:var(--panel2);border-radius:6px}
+.symgrid button:hover{background:var(--hover)}
+.pop{position:fixed;z-index:90;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);animation:pop .12s ease-out;width:196px}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.sw{height:24px;border-radius:6px;border:1px solid rgba(128,128,128,.4)}.sw:hover{transform:scale(1.12)}
+.prow{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px}.prow input{width:44px;height:26px;border:0;padding:0;background:none}
+#toasts{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:var(--panel);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);padding:9px 16px;border-radius:10px;box-shadow:var(--shadow);animation:pop .18s ease-out}
+.toast.ok{border-left-color:#22c55e}.toast.error{border-left-color:#ef4444}
+#exitFocus{position:fixed;top:12px;right:14px;z-index:40;display:none;opacity:.35}#exitFocus:hover,#exitFocus:focus-visible{opacity:1}
+body.focus #exitFocus{display:inline-grid}
+body.focus .titlebar,body.focus .menubar,body.focus .toolbar,body.focus .statusbar{display:none}
+body.focus{--fw:960px}body.focus #page{--page-w:960px}body.focus #stage{padding-top:48px}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* ===================== SPLASH ===================== */
+#splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#0b0e14;color:#fff;transition:opacity .35s,visibility .35s}
+#splash.out{opacity:0;visibility:hidden}
+#splash .logo{width:76px;height:76px;border-radius:22px;animation:pop .5s ease-out}#splash .logo svg{width:42px;height:42px}
+#splash h1{margin:10px 0 0;font-size:30px;letter-spacing:.02em}#splash p{margin:0;color:#9aa4b6}
+
+/* ===================== RESPONSIVE ===================== */
+@media (max-width:900px){.brand b{display:none}#docTitle{max-width:30vw}#stage{padding:12px 8px 60px}#page{padding:36px 26px}.statusbar{gap:10px}#findpanel{right:8px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===================== IMPRESSION ===================== */
+@media print{
+  html,body{height:auto;overflow:visible;background:#fff}
+  .titlebar,.menubar,.toolbar,.statusbar,#findpanel,#imgsel,#imgbar,#toasts,#modals,#splash,#empty,.menu,.pop,#exitFocus{display:none!important}
+  #app{display:block;height:auto}#workspace{display:block}
+  #stage{overflow:visible;padding:0;background:#fff}
+  #page{zoom:1!important;width:auto;min-height:0;margin:0;padding:0;box-shadow:none;border-radius:0}
+  @page{margin:2cm}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== SPLASH ===================== -->
+<div id="splash" aria-hidden="true"><span class="logo" data-logo></span><h1>MaxText</h1><p>Votre espace d'écriture.</p></div>
+
+<!-- ===================== APP ===================== -->
+<div id="app">
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="titlebar">
+    <div class="brand"><span class="logo" data-logo></span><b>MaxText</b></div>
+    <input id="docTitle" type="text" aria-label="Nom du document" title="Renommer le document" value="Document sans titre" maxlength="120">
+    <span id="saveState" class="state" data-s="saved" role="status" aria-live="polite">Enregistré</span>
+    <span class="grow"></span>
+    <div class="actions">
+      <button class="ib" id="btnSearch" data-icon="search" title="Rechercher (Ctrl+F)" aria-label="Rechercher"></button>
+      <button class="ib" id="btnTheme" title="Basculer le mode sombre" aria-label="Basculer le mode sombre"></button>
+      <button class="ib" id="btnFull" data-icon="full" title="Plein écran" aria-label="Plein écran"></button>
+      <button class="ib" id="btnSettings" data-icon="gear" title="Paramètres" aria-label="Paramètres"></button>
+      <button class="ib" id="btnProfile" data-icon="user" title="Profil" aria-label="Profil utilisateur"></button>
+      <button class="ib" id="btnClose" data-icon="close" title="Fermer le document" aria-label="Fermer le document"></button>
+    </div>
+  </header>
+
+  <!-- ===================== MENUS ===================== -->
+  <nav class="menubar" id="menubar" aria-label="Menu principal"></nav>
+
+  <!-- ===================== TOOLBAR ===================== -->
+  <div class="toolbar" id="toolbar" role="toolbar" aria-label="Outils de mise en forme"></div>
+
+  <!-- ===================== EDITOR ===================== -->
+  <main id="workspace">
+    <div id="findpanel" role="search" aria-label="Rechercher et remplacer">
+      <div class="frow">
+        <input type="text" id="findInput" placeholder="Rechercher…" aria-label="Texte à rechercher">
+        <span id="fcount" aria-live="polite"></span>
+        <button class="ib" id="findPrev" data-icon="up" title="Résultat précédent (Maj+Entrée)" aria-label="Résultat précédent"></button>
+        <button class="ib" id="findNext" data-icon="down" title="Résultat suivant (Entrée)" aria-label="Résultat suivant"></button>
+        <button class="ib" id="findCase" title="Respecter la casse" aria-label="Respecter la casse" aria-pressed="false"><span class="tx">Aa</span></button>
+        <button class="ib" id="findClose" data-icon="close" title="Fermer (Échap)" aria-label="Fermer la recherche"></button>
+      </div>
+      <div class="frow" id="replaceRow">
+        <input type="text" id="replInput" placeholder="Remplacer par…" aria-label="Texte de remplacement">
+        <button class="btn" id="replOne">Remplacer</button>
+        <button class="btn" id="replAll">Tout</button>
+      </div>
+    </div>
+    <div id="stage">
+      <div id="page" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Contenu du document" lang="fr"></div>
+    </div>
+    <section id="empty">
+      <span class="logo" data-logo></span>
+      <h1>Bienvenue dans MaxText</h1>
+      <p class="muted">Créez votre premier document.</p>
+      <div class="inline"><button class="btn primary" id="emptyNew">+ Nouveau document</button><button class="btn" id="emptyOpen">Ouvrir un document</button></div>
+    </section>
+  </main>
+
+  <!-- ===================== STATUS BAR ===================== -->
+  <footer class="statusbar" aria-label="Barre d'état">
+    <span id="sbPages">Page 1</span><span id="sbWords">0 mots</span><span id="sbChars">0 caractères</span><span id="sbNS">0 sans espaces</span><span id="sbParas">0 paragraphes</span>
+    <span class="grow"></span>
+    <div class="zoom">
+      <button class="ib" id="zoomOut" data-icon="minus" title="Zoom arrière" aria-label="Zoom arrière"></button>
+      <select id="zoomSel" aria-label="Niveau de zoom"></select>
+      <button class="ib" id="zoomIn" data-icon="plus" title="Zoom avant" aria-label="Zoom avant"></button>
+    </div>
+  </footer>
+</div>
+
+<button class="ib" id="exitFocus" data-icon="close" title="Quitter le mode concentration (Échap)" aria-label="Quitter le mode concentration"></button>
+<div id="imgsel"></div><div id="imgbar" role="toolbar" aria-label="Image"></div>
+
+<!-- ===================== MODALS ===================== -->
+<div id="modals"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileImport" accept=".txt,.md,.html,.htm,text/plain,text/html" hidden>
+
+<!-- ===================== JAVASCRIPT ===================== -->
+<script>
+'use strict';
+/* ---------- 1. STOCKAGE (adaptateur : à remplacer plus tard par l'API / le système de fichiers MaxOS) ---------- */
+const MaxStore = {
+  get(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+};
+
+/* ---------- 2. ÉTAT & CONSTANTES ---------- */
+const APP_VERSION = '1.0.0';
+const DEFAULTS = { theme: 'dark', font: 'Arial', size: 16, lineHeight: 1.5, pageWidth: 794, autosave: true, interval: 1500, splash: true };
+const FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Georgia', 'Verdana', 'Trebuchet MS', 'Courier New'];
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 60, 72];
+const ZOOMS = [50, 75, 90, 100, 110, 125, 150, 175, 200];
+const PALETTE = ['#000000','#434343','#666666','#999999','#cccccc','#ffffff','#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#b91c1c','#c2410c','#a16207','#15803d','#0e7490','#1d4ed8','#6d28d9','#be185d'];
+const state = { docs: {}, currentId: null, dirty: false, zoom: 100, saveTimer: null, countTimer: null, savedRange: null,
+  settings: Object.assign({}, DEFAULTS, MaxStore.get('maxtext.settings', {})), menu: null, selImg: null };
+const modalStack = [];
+let popEl = null;
+
+/* ---------- 3. OUTILS DOM ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const editor = $('#page');
+const hasDoc = () => !!state.currentId;
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else if (v === false || v == null) continue; else n.setAttribute(k, v === true ? '' : v);
+  }
+  kids.flat().forEach(c => n.append(c instanceof Node ? c : document.createTextNode(c)));
+  return n;
+}
+const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icons = {
+  undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>', redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/>',
+  bold: '<path d="M6 4h8a4 4 0 0 1 0 8H6z"/><path d="M6 12h9a4 4 0 0 1 0 8H6z"/>', italic: '<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
+  underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16"/>', strike: '<path d="M16 4H9a3 3 0 0 0-2.8 4M14 12a4 4 0 0 1 0 8H6M4 12h16"/>',
+  textcolor: '<path d="M9 15l3-9 3 9M10 12.5h4"/>', highlight: '<path d="m9 11-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+  left: '<path d="M17 6H3M21 12H3M17 18H3"/>', center: '<path d="M18 6H6M21 12H3M18 18H6"/>', right: '<path d="M21 6H7M21 12H3M21 18H7"/>', justify: '<path d="M21 6H3M21 12H3M21 18H3"/>',
+  ul: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', ol: '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+  outdent: '<path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4"/>', indent: '<path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', table: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>', moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>',
+  full: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  gear: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', close: '<path d="M18 6 6 18M6 6l12 12"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>', trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  logo: '<path d="M5 18V6l7 8 7-8v12"/>'
+};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${icons[n] || ''}</svg>`;
+
+/* ---------- 4. NOTIFICATIONS & MODALES ---------- */
+function toast(msg, type = 'info') {
+  const t = el('div', { class: 'toast ' + type }, msg);
+  $('#toasts').append(t);
+  setTimeout(() => { t.style.transition = 'opacity .25s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 260); }, 2200);
+}
+function openModal({ title, body, actions = [], wide = false }) {
+  const prev = document.activeElement;
+  const overlay = el('div', { class: 'overlay' });
+  const box = el('div', { class: 'modal' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+  const closeBtn = el('button', { class: 'ib', type: 'button', 'aria-label': 'Fermer', title: 'Fermer (Échap)' }); closeBtn.innerHTML = icon('close');
+  const m = { close() { overlay.remove(); const i = modalStack.indexOf(m); if (i > -1) modalStack.splice(i, 1); if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true }); } };
+  closeBtn.onclick = m.close;
+  box.append(el('div', { class: 'mh' }, el('h2', {}, title), closeBtn), el('div', { class: 'mb' }, body));
+  if (actions.length) {
+    const foot = el('div', { class: 'mf' });
+    actions.forEach(a => foot.append(el('button', { type: 'button', class: 'btn ' + (a.kind || ''), 'data-primary': a.kind === 'primary' || a.kind === 'danger' ? '1' : null,
+      onclick: () => { if (a.run && a.run(m) === false) return; m.close(); } }, a.label)));
+    box.append(foot);
+  }
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      const f = [...box.querySelectorAll('button,input,select,textarea')].filter(x => !x.disabled && x.offsetParent !== null);
+      if (!f.length) return; const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'color') {
+      const p = box.querySelector('[data-primary]'); if (p) { e.preventDefault(); p.click(); }
+    }
+  });
+  overlay.addEventListener('mousedown', e => { if (e.target === overlay) m.close(); });
+  overlay.append(box); $('#modals').append(overlay); modalStack.push(m);
+  (box.querySelector('input,select') || box.querySelector('[data-primary]') || closeBtn).focus();
+  return m;
+}
+function promptModal(title, label, value, onOk, okLabel = 'Valider') {
+  const input = el('input', { type: 'text', id: 'promptIn', value: value || '' });
+  openModal({ title, body: el('div', { class: 'field' }, el('label', { for: 'promptIn' }, label), input),
+    actions: [{ label: 'Annuler' }, { label: okLabel, kind: 'primary', run: () => { if (onOk(input.value) === false) return false; } }] });
+  input.select();
+}
+function confirmModal(title, text, label, kind, onOk, extra) {
+  openModal({ title, body: el('p', {}, text), actions: [{ label: 'Annuler' }].concat(extra || [], [{ label, kind, run: onOk }]) });
+}
+
+/* ---------- 5. SÉCURITÉ : nettoyage du HTML ---------- */
+const ALLOWED_TAGS = new Set(['P','BR','DIV','SPAN','H1','H2','H3','H4','H5','H6','B','STRONG','I','EM','U','S','STRIKE','DEL','SUB','SUP','A','UL','OL','LI','BLOCKQUOTE','PRE','CODE','HR','IMG','TABLE','THEAD','TBODY','TR','TD','TH','FONT','MARK']);
+const ALLOWED_ATTRS = ['style','href','src','alt','colspan','rowspan','color','face','size','width','height'];
+const DROP_TAGS = ['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','LINK','META','FORM','NOSCRIPT','SVG','MATH','TEMPLATE','TITLE','HEAD','INPUT','BUTTON','TEXTAREA','SELECT','VIDEO','AUDIO','CANVAS'];
+const isSafeUrl = u => /^(https?:\/\/|mailto:|tel:|#)/i.test(String(u).trim());
+function sanitizeHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  (function walk(node) {
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 3) return;
+      if (ch.nodeType !== 1) { ch.remove(); return; }
+      const tag = ch.tagName.toUpperCase();
+      if (!ALLOWED_TAGS.has(ch.tagName)) {
+        if (DROP_TAGS.includes(tag)) { ch.remove(); return; }
+        walk(ch); ch.replaceWith(...ch.childNodes); return;
+      }
+      [...ch.attributes].forEach(a => {
+        const n = a.name.toLowerCase();
+        if (!ALLOWED_ATTRS.includes(n)) ch.removeAttribute(a.name);
+        else if (n === 'href' && !isSafeUrl(a.value)) ch.removeAttribute(a.name);
+        else if (n === 'src' && !/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(a.value)) ch.removeAttribute(a.name);
+        else if (n === 'style') ch.setAttribute('style', a.value.replace(/url\([^)]*\)|expression\([^)]*\)|@import|behavior\s*:/gi, ''));
+      });
+      if (tag === 'A') { ch.setAttribute('rel', 'noopener noreferrer'); ch.setAttribute('target', '_blank'); }
+      if (tag === 'IMG' && !ch.getAttribute('src')) { ch.remove(); return; }
+      walk(ch);
+    });
+  })(doc.body);
+  return doc.body.innerHTML;
+}
+function normalizeUrl(input) {
+  const t = String(input).trim(); if (!t) return null;
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(t)) return t;
+  if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(t)) return 'mailto:' + t;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return null;
+  try { const u = new URL('https://' + t); return u.hostname.includes('.') ? u.href : null; } catch (e) { return null; }
+}
+
+/* ---------- 6. DOCUMENTS (création, sauvegarde, chargement, suppression) ---------- */
+function persistDocs() {
+  const ok = MaxStore.set('maxtext.docs', state.docs);
+  if (!ok) toast('Stockage local plein : exportez vos documents', 'error');
+  return ok;
+}
+function createDocument(title = 'Document sans titre', html = '<p><br></p>') {
+  const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  state.docs[id] = { id, title, html, updated: Date.now() };
+  persistDocs();
+  return id;
+}
+function setStatus(s) {
+  const n = $('#saveState'); n.dataset.s = s;
+  n.textContent = { saved: 'Enregistré', saving: 'Enregistrement...', dirty: 'Modifications non enregistrées' }[s];
+}
+function saveDocument(manual = false) {
+  if (!hasDoc()) return false;
+  clearTimeout(state.saveTimer);
+  setStatus('saving');
+  const d = state.docs[state.currentId]; d.html = editor.innerHTML; d.updated = Date.now();
+  if (!persistDocs()) { setStatus('dirty'); return false; }
+  state.dirty = false;
+  setTimeout(() => { if (!state.dirty) setStatus('saved'); }, 300);
+  if (manual) toast('Document enregistré', 'ok');
+  return true;
+}
+function scheduleSave() {
+  clearTimeout(state.saveTimer);
+  if (state.settings.autosave) state.saveTimer = setTimeout(() => saveDocument(), state.settings.interval);
+}
+function loadDocument(id) {
+  const d = state.docs[id]; if (!d) return;
+  if (hasDoc() && state.dirty) saveDocument();
+  state.currentId = id; MaxStore.set('maxtext.current', id);
+  editor.innerHTML = sanitizeHtml(d.html); ensureContent();
+  document.body.classList.remove('nodoc');
+  setTitleUI(d.title); state.dirty = false; setStatus('saved');
+  hideImgSel(); clearFind(); $('#stage').scrollTop = 0; updateWordCount();
+}
+function showEmpty() {
+  state.currentId = null; state.dirty = false; MaxStore.set('maxtext.current', null);
+  editor.innerHTML = ''; document.body.classList.add('nodoc'); closeFind(); hideImgSel();
+  $('#docTitle').value = ''; $('#docTitle').disabled = true; $('#saveState').textContent = ''; document.title = 'MaxText — Votre espace d\'écriture.';
+}
+function setTitleUI(title) {
+  const i = $('#docTitle'); i.disabled = false; i.value = title; i.style.width = Math.max(8, title.length + 2) + 'ch';
+  document.title = title + ' — MaxText';
+}
+function recentDocs() { return Object.values(state.docs).sort((a, b) => b.updated - a.updated); }
+function deleteDocument(id) {
+  if (!state.docs[id]) return;
+  const wasCurrent = id === state.currentId;
+  delete state.docs[id]; persistDocs();
+  if (wasCurrent) { clearTimeout(state.saveTimer); state.dirty = false; state.currentId = null; const r = recentDocs(); r.length ? loadDocument(r[0].id) : showEmpty(); }
+  toast('Document supprimé', 'ok');
+}
+function duplicateDocument(id) {
+  if (id === state.currentId) saveDocument();
+  const d = state.docs[id]; if (!d) return;
+  createDocument(d.title + ' (copie)', d.html); toast('Document dupliqué', 'ok');
+}
+function renameDocument(id, title) {
+  const d = state.docs[id]; if (!d) return;
+  d.title = title.trim().slice(0, 120) || 'Document sans titre'; d.updated = Date.now(); persistDocs();
+  if (id === state.currentId) setTitleUI(d.title);
+  toast('Document renommé', 'ok');
+}
+function newDocument() {
+  const go = () => { loadDocument(createDocument()); editor.focus(); toast('Nouveau document créé', 'ok'); };
+  if (hasDoc() && state.dirty) {
+    if (state.settings.autosave) { saveDocument(); go(); return; }
+    confirmModal('Modifications non enregistrées', 'Le document actuel contient des modifications non enregistrées.', 'Enregistrer et créer', 'primary',
+      () => { saveDocument(); go(); }, [{ label: 'Créer sans enregistrer', run: () => { state.dirty = false; go(); } }]);
+    return;
+  }
+  go();
+}
+function saveAs() {
+  if (!hasDoc()) return; saveDocument();
+  promptModal('Enregistrer sous', 'Nom du nouveau document', state.docs[state.currentId].title + ' (copie)', v => {
+    loadDocument(createDocument(v.trim() || 'Document sans titre', editor.innerHTML)); toast('Document enregistré', 'ok');
+  }, 'Enregistrer');
+}
+function renameCurrent() { if (hasDoc()) promptModal('Renommer le document', 'Nom du document', state.docs[state.currentId].title, v => renameDocument(state.currentId, v), 'Renommer'); }
+function closeDocument() { if (!hasDoc()) return; saveDocument(); showEmpty(); }
+function relDate(ts) {
+  const d = new Date(ts), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / 864e5);
+  return diff === 0 ? "Aujourd'hui" : diff === 1 ? 'Hier' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function openManager() {
+  const list = el('div', { class: 'dlist', role: 'list' });
+  const render = () => {
+    list.innerHTML = '';
+    const docs = recentDocs();
+    if (!docs.length) { list.append(el('p', { class: 'muted' }, 'Aucun document pour le moment.')); return; }
+    docs.forEach(d => {
+      const act = (ic, tip, f) => { const b = el('button', { class: 'ib', type: 'button', title: tip, 'aria-label': tip + ' : ' + d.title, onclick: f }); b.innerHTML = icon(ic); return b; };
+      list.append(el('div', { class: 'drow' + (d.id === state.currentId ? ' cur' : ''), role: 'listitem' },
+        el('button', { class: 'dopen', type: 'button', onclick: () => { m.close(); if (d.id !== state.currentId) loadDocument(d.id); } }, el('strong', {}, d.title), el('small', {}, relDate(d.updated))),
+        act('edit', 'Renommer', () => promptModal('Renommer le document', 'Nom du document', d.title, v => { renameDocument(d.id, v); render(); }, 'Renommer')),
+        act('copy', 'Dupliquer', () => { duplicateDocument(d.id); render(); }),
+        act('trash', 'Supprimer', () => confirmModal('Supprimer le document ?', '« ' + d.title + ' » sera supprimé définitivement.', 'Supprimer', 'danger', () => { deleteDocument(d.id); render(); }))));
+    });
+  };
+  const m = openModal({ title: 'Mes documents', wide: true, body: list, actions: [{ label: '+ Nouveau document', kind: 'primary', run: () => newDocument() }, { label: 'Fermer' }] });
+  render();
+}
+
+/* ---------- 7. SÉLECTION & COMMANDES D'ÉDITION ---------- */
+document.addEventListener('selectionchange', () => {
+  const s = getSelection();
+  if (s.rangeCount && editor.contains(s.anchorNode)) { state.savedRange = s.getRangeAt(0).cloneRange(); requestAnimationFrame(updateToolbarState); }
+});
+function restoreSelection() {
+  editor.focus({ preventScroll: true });
+  if (state.savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(state.savedRange); }
+}
+function exec(cmd, val = null) {
+  if (!hasDoc()) return;
+  restoreSelection();
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand(cmd, false, val);
+  afterEdit();
+}
+function afterEdit() {
+  if (!hasDoc()) return;
+  state.dirty = true; setStatus('dirty'); scheduleSave();
+  clearTimeout(state.countTimer); state.countTimer = setTimeout(() => { updateWordCount(); if (findOpen()) runFind(); }, 200);
+}
+function ensureContent() {
+  if (!editor.firstChild || editor.innerHTML === '<br>') editor.innerHTML = '<p><br></p>';
+}
+function applyFontSize(px) {
+  if (!hasDoc()) return;
+  px = Math.min(72, Math.max(8, Math.round(px) || 16));
+  restoreSelection();
+  if (getSelection().isCollapsed) { toast('Sélectionnez du texte pour changer sa taille'); return; }
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('fontSize', false, '7');
+  editor.querySelectorAll('span[style*="xxx-large"]').forEach(n => { n.style.fontSize = px + 'px'; n.querySelectorAll('[style*="font-size"]').forEach(c => { c.style.fontSize = ''; }); });
+  $('#tb-size').value = px; afterEdit();
+}
+function stepFontSize(dir) {
+  const cur = parseInt($('#tb-size').value, 10) || state.settings.size;
+  const next = dir > 0 ? SIZES.find(s => s > cur) : [...SIZES].reverse().find(s => s < cur);
+  applyFontSize(next || cur);
+}
+function blocksInSelection() {
+  const s = getSelection(); if (!s.rangeCount) return [];
+  const r = s.getRangeAt(0);
+  return [...editor.querySelectorAll('p,h1,h2,h3,li,blockquote,pre,td,th')].filter(b => r.intersectsNode(b) && !b.querySelector('p,h1,h2,h3,li,blockquote,pre'));
+}
+function setLineHeight(v) {
+  if (!hasDoc()) return; restoreSelection();
+  blocksInSelection().forEach(b => { b.style.lineHeight = v; }); afterEdit();
+}
+function pasteFromClipboard() {
+  restoreSelection();
+  navigator.clipboard.readText().then(t => { document.execCommand('insertText', false, t); afterEdit(); }).catch(() => toast('Utilisez Ctrl+V pour coller'));
+}
+
+/* ---------- 8. TOOLBAR ---------- */
+function openPalette(anchor, onPick, noneLabel) {
+  closePopover();
+  const pop = el('div', { class: 'pop', role: 'dialog', 'aria-label': 'Choisir une couleur' });
+  const grid = el('div', { class: 'swatches' });
+  PALETTE.forEach(c => grid.append(el('button', { type: 'button', class: 'sw', style: 'background:' + c, title: c, 'aria-label': 'Couleur ' + c, onclick: () => { closePopover(); onPick(c); } })));
+  const custom = el('input', { type: 'color', value: '#2563eb', 'aria-label': 'Couleur personnalisée' });
+  custom.addEventListener('change', () => { closePopover(); onPick(custom.value); });
+  pop.append(grid, el('div', { class: 'prow' }, el('span', {}, 'Personnalisée'), custom));
+  if (noneLabel) pop.append(el('button', { type: 'button', class: 'btn ghost', onclick: () => { closePopover(); onPick(null); } }, noneLabel));
+  pop.addEventListener('mousedown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left || 100, innerWidth - 210)) + 'px'; pop.style.top = ((r.bottom || 90) + 6) + 'px';
+  popEl = pop;
+}
+function closePopover() { if (!popEl) return false; popEl.remove(); popEl = null; return true; }
+const pickTextColor = anchor => openPalette(anchor, c => { exec('foreColor', c); $('#tb-fore').style.setProperty('--c', c); });
+const pickHighlight = anchor => openPalette(anchor, c => { exec('hiliteColor', c || 'transparent'); if (c) $('#tb-back').style.setProperty('--c', c); }, 'Aucun surlignage');
+
+function buildToolbar() {
+  const tb = $('#toolbar'); tb.innerHTML = '';
+  const btn = (id, ic, tip, run, cmd) => {
+    const b = el('button', { class: 'ib', id: 'tb-' + id, type: 'button', title: tip, 'aria-label': tip.replace(/ \(.*\)/, ''), onclick: () => run(b) });
+    b.innerHTML = icon(ic); if (cmd) b.dataset.cmd = cmd; tb.append(b); return b;
+  };
+  const sep = () => tb.append(el('span', { class: 'sep', role: 'separator' }));
+  btn('undo', 'undo', 'Annuler (Ctrl+Z)', () => exec('undo')); btn('redo', 'redo', 'Rétablir (Ctrl+Y)', () => exec('redo')); sep();
+  const styleSel = el('select', { id: 'tb-style', title: 'Style de paragraphe', 'aria-label': 'Style de paragraphe' },
+    [['p', 'Normal'], ['h1', 'Titre 1'], ['h2', 'Titre 2'], ['h3', 'Titre 3'], ['blockquote', 'Citation'], ['pre', 'Code']].map(([v, l]) => el('option', { value: v }, l)));
+  styleSel.onchange = () => exec('formatBlock', '<' + styleSel.value + '>');
+  const fontSel = el('select', { id: 'tb-font', title: 'Police', 'aria-label': 'Police' }, FONTS.map(f => el('option', { value: f, style: 'font-family:' + f }, f)));
+  fontSel.onchange = () => exec('fontName', fontSel.value);
+  tb.append(styleSel, fontSel);
+  btn('smaller', 'minus', 'Diminuer la taille', () => stepFontSize(-1));
+  const size = el('input', { id: 'tb-size', type: 'number', min: 8, max: 72, value: state.settings.size, list: 'sizes', title: 'Taille (8 à 72 px)', 'aria-label': 'Taille de police' });
+  size.onchange = () => applyFontSize(+size.value);
+  tb.append(size, el('datalist', { id: 'sizes' }, SIZES.map(s => el('option', { value: s }))));
+  btn('bigger', 'plus', 'Augmenter la taille', () => stepFontSize(1)); sep();
+  btn('bold', 'bold', 'Gras (Ctrl+B)', () => exec('bold'), 'bold'); btn('italic', 'italic', 'Italique (Ctrl+I)', () => exec('italic'), 'italic');
+  btn('underline', 'underline', 'Souligné (Ctrl+U)', () => exec('underline'), 'underline'); btn('strike', 'strike', 'Barré', () => exec('strikeThrough'), 'strikeThrough');
+  btn('sup', 'bold', 'Exposant', () => exec('superscript'), 'superscript').innerHTML = '<span class="tx">x<sup>2</sup></span>';
+  btn('sub', 'bold', 'Indice', () => exec('subscript'), 'subscript').innerHTML = '<span class="tx">x<sub>2</sub></span>';
+  btn('fore', 'textcolor', 'Couleur du texte', pickTextColor).classList.add('col'); btn('back', 'highlight', 'Surlignage', pickHighlight).classList.add('col');
+  $('#tb-back').style.setProperty('--c', '#fde047'); $('#tb-fore').style.setProperty('--c', '#2563eb'); sep();
+  btn('left', 'left', 'Aligner à gauche', () => exec('justifyLeft'), 'justifyLeft'); btn('center', 'center', 'Centrer', () => exec('justifyCenter'), 'justifyCenter');
+  btn('right', 'right', 'Aligner à droite', () => exec('justifyRight'), 'justifyRight'); btn('justify', 'justify', 'Justifier', () => exec('justifyFull'), 'justifyFull'); sep();
+  btn('ul', 'ul', 'Liste à puces', () => exec('insertUnorderedList'), 'insertUnorderedList'); btn('ol', 'ol', 'Liste numérotée', () => exec('insertOrderedList'), 'insertOrderedList');
+  btn('outdent', 'outdent', 'Diminuer l\'indentation', () => exec('outdent')); btn('indent', 'indent', 'Augmenter l\'indentation', () => exec('indent')); sep();
+  btn('link', 'link', 'Insérer un lien', insertLink); btn('image', 'image', 'Insérer une image', insertImage); btn('table', 'table', 'Insérer un tableau', openTableModal);
+  tb.addEventListener('mousedown', e => { if (!e.target.closest('select,input')) e.preventDefault(); });
+}
+function updateToolbarState() {
+  if (!hasDoc()) return;
+  document.querySelectorAll('#toolbar [data-cmd]').forEach(b => { let on = false; try { on = document.queryCommandState(b.dataset.cmd); } catch (e) {} b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  const s = getSelection(); const n = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+  if (!n || !editor.contains(n)) return;
+  const cs = getComputedStyle(n);
+  $('#tb-size').value = Math.round(parseFloat(cs.fontSize));
+  const fam = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim().toLowerCase();
+  $('#tb-font').value = FONTS.find(f => f.toLowerCase() === fam) || state.settings.font;
+  const blk = n.closest('h1,h2,h3,blockquote,pre'); $('#tb-style').value = blk ? blk.tagName.toLowerCase() : 'p';
+}
+
+/* ---------- 9. INSERTIONS (lien, image, tableau, date, symbole) ---------- */
+function insertLink() {
+  if (!hasDoc()) return; restoreSelection();
+  const range = state.savedRange; const selected = getSelection().toString();
+  const url = el('input', { type: 'text', id: 'lkUrl', placeholder: 'https://exemple.com' });
+  const txt = el('input', { type: 'text', id: 'lkTxt', value: selected });
+  const body = el('div', {}, el('div', { class: 'field' }, el('label', { for: 'lkUrl' }, 'URL'), url));
+  if (!selected) body.append(el('div', { class: 'field' }, el('label', { for: 'lkTxt' }, 'Texte du lien'), txt));
+  openModal({ title: 'Insérer un lien', body, actions: [{ label: 'Annuler' }, { label: 'Ajouter', kind: 'primary', run: () => {
+    const href = normalizeUrl(url.value);
+    if (!href) { toast('Adresse de lien invalide', 'error'); return false; }
+    if (range) { const s = getSelection(); editor.focus(); s.removeAllRanges(); s.addRange(range); }
+    if (selected) document.execCommand('createLink', false, href);
+    else document.execCommand('insertHTML', false, `<a href="${escapeHtml(href)}">${escapeHtml(txt.value.trim() || href)}</a>`);
+    editor.querySelectorAll('a:not([target])').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+    afterEdit(); toast('Lien ajouté', 'ok');
+  } }] });
+}
+function insertImage() { if (hasDoc()) $('#fileImg').click(); }
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) return reject(new Error('Format non pris en charge (PNG, JPEG, GIF, WebP)'));
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('Lecture impossible'));
+    fr.onload = () => {
+      if (file.type === 'image/gif') return resolve(fr.result);
+      const img = new Image();
+      img.onerror = () => reject(new Error('Image illisible'));
+      img.onload = () => {   // réduit les grandes images pour ménager le stockage local
+        const k = Math.min(1, 1400 / img.width), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.85));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function insertImageFile(file) {
+  readImageFile(file).then(url => { restoreSelection(); document.execCommand('insertImage', false, url); afterEdit(); toast('Image insérée', 'ok'); })
+    .catch(err => toast(err.message, 'error'));
+}
+function openTableModal() {
+  if (!hasDoc()) return; restoreSelection();
+  const rows = el('input', { type: 'number', id: 'tbR', min: 1, max: 30, value: 3 }), cols = el('input', { type: 'number', id: 'tbC', min: 1, max: 12, value: 3 });
+  const quick = el('div', { class: 'seg' }, [3, 4, 5].map(n => el('button', { type: 'button', class: 'btn', onclick: () => { rows.value = n; cols.value = n; } }, n + ' × ' + n)));
+  openModal({ title: 'Créer un tableau', body: el('div', {}, quick, el('div', { class: 'inline' }, el('div', { class: 'field' }, el('label', { for: 'tbR' }, 'Lignes'), rows), el('div', { class: 'field' }, el('label', { for: 'tbC' }, 'Colonnes'), cols))),
+    actions: [{ label: 'Annuler' }, { label: 'Insérer', kind: 'primary', run: () => insertTable(+rows.value, +cols.value) }] });
+}
+function insertTable(rows = 3, cols = 3) {
+  rows = Math.min(30, Math.max(1, rows | 0)); cols = Math.min(12, Math.max(1, cols | 0));
+  restoreSelection();
+  let h = '<table><tbody>';
+  for (let r = 0; r < rows; r++) { h += '<tr>' + (r === 0 ? '<th><br></th>' : '<td><br></td>').repeat(cols) + '</tr>'; }
+  document.execCommand('insertHTML', false, h + '</tbody></table><p><br></p>');
+  afterEdit(); toast('Tableau inséré', 'ok');
+}
+function insertText(t) { if (!hasDoc()) return; restoreSelection(); document.execCommand('insertText', false, t); afterEdit(); }
+function insertDate() { insertText(new Date().toLocaleDateString('fr-FR', { dateStyle: 'long' })); }
+function openSymbols() {
+  if (!hasDoc()) return; restoreSelection();
+  const grid = el('div', { class: 'symgrid' });
+  '© ® ™ € £ ¥ § ¶ • … → ← ↑ ↓ ≤ ≥ ≠ ± × ÷ ° µ π ∞ √ ✓ « » ½ ¼ ¾ ‰'.split(' ').forEach(s =>
+    grid.append(el('button', { type: 'button', 'aria-label': 'Symbole ' + s, onclick: () => { m.close(); insertText(s); } }, s)));
+  const m = openModal({ title: 'Insérer un symbole', body: grid, actions: [{ label: 'Fermer' }] });
+}
+
+/* ---------- 10. IMAGES : sélection, taille, suppression ---------- */
+function selectImage(img) {
+  state.selImg = img; updateImgSel();
+  const bar = $('#imgbar'); bar.innerHTML = ''; bar.style.display = 'flex';
+  [['25 %', 25], ['50 %', 50], ['75 %', 75], ['100 %', 100]].forEach(([l, p]) => bar.append(el('button', { class: 'btn', type: 'button', onclick: () => setImgWidth(p) }, l)));
+  bar.append(el('button', { class: 'btn', type: 'button', onclick: () => setImgWidth(0) }, 'Original'), el('button', { class: 'btn danger', type: 'button', onclick: deleteSelectedImage }, 'Supprimer'));
+  updateImgSel();
+}
+function updateImgSel() {
+  const img = state.selImg; if (!img || !img.isConnected) return hideImgSel();
+  const r = img.getBoundingClientRect(), box = $('#imgsel'), bar = $('#imgbar');
+  box.style.display = 'block'; Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  bar.style.left = Math.max(8, r.left) + 'px'; bar.style.top = (r.top > 60 ? r.top - 46 : r.bottom + 6) + 'px';
+}
+function hideImgSel() { state.selImg = null; $('#imgsel').style.display = 'none'; $('#imgbar').style.display = 'none'; }
+function setImgWidth(p) { const i = state.selImg; if (!i) return; if (p) { i.style.width = p + '%'; i.style.height = 'auto'; } else { i.style.width = ''; i.style.height = ''; } afterEdit(); updateImgSel(); }
+function deleteSelectedImage() { if (!state.selImg) return; state.selImg.remove(); hideImgSel(); ensureContent(); afterEdit(); toast('Image supprimée', 'ok'); }
+
+/* ---------- 11. RECHERCHE / REMPLACEMENT ---------- */
+const find = { ranges: [], idx: -1 };
+const findOpen = () => $('#findpanel').classList.contains('open');
+function openFind(withReplace) {
+  if (!hasDoc()) return;
+  const p = $('#findpanel'); p.classList.add('open'); $('#replaceRow').classList.toggle('hidden', !withReplace);
+  const sel = getSelection().toString(); if (sel && !sel.includes('\n')) $('#findInput').value = sel;
+  $('#findInput').focus(); $('#findInput').select(); runFind();
+}
+function closeFind() { $('#findpanel').classList.remove('open'); clearFind(); }
+function clearFind() { find.ranges = []; find.idx = -1; if (window.CSS && CSS.highlights) { CSS.highlights.delete('find'); CSS.highlights.delete('findcur'); } $('#fcount').textContent = ''; }
+function runFind(keepIdx = false) {
+  const q = $('#findInput').value; const prev = find.idx; clearFind();
+  if (!q) return;
+  const cs = $('#findCase').getAttribute('aria-pressed') === 'true', needle = cs ? q : q.toLowerCase();
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) {
+    const hay = cs ? n.nodeValue : n.nodeValue.toLowerCase();
+    for (let i = hay.indexOf(needle); i !== -1; i = hay.indexOf(needle, i + needle.length)) {
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + needle.length); find.ranges.push(r);
+    }
+  }
+  if (!find.ranges.length) { $('#fcount').textContent = 'Aucun résultat'; return; }
+  find.idx = keepIdx && prev >= 0 ? Math.min(prev, find.ranges.length - 1) : 0;
+  showMatch(false);
+}
+function showMatch(scroll = true) {
+  const n = find.ranges.length; if (!n) return;
+  $('#fcount').textContent = (find.idx + 1) + ' / ' + n;
+  const cur = find.ranges[find.idx];
+  if (window.CSS && CSS.highlights && window.Highlight) {
+    CSS.highlights.set('find', new Highlight(...find.ranges)); CSS.highlights.set('findcur', new Highlight(cur));
+  } else if (scroll) { const s = getSelection(); s.removeAllRanges(); s.addRange(cur); }
+  const e = cur.startContainer.parentElement; if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function findStep(dir) { if (!find.ranges.length) return runFind(); find.idx = (find.idx + dir + find.ranges.length) % find.ranges.length; showMatch(); }
+function replaceRange(r, text) { const s = getSelection(); editor.focus({ preventScroll: true }); s.removeAllRanges(); s.addRange(r); document.execCommand('insertText', false, text); }
+function replaceOne() { if (!find.ranges.length) return; const i = find.idx; replaceRange(find.ranges[i], $('#replInput').value); afterEdit(); runFind(); find.idx = Math.min(i, Math.max(0, find.ranges.length - 1)); if (find.ranges.length) showMatch(); }
+function replaceAll() {
+  const n = find.ranges.length; if (!n) return;
+  const rs = find.ranges.slice().reverse(), t = $('#replInput').value; rs.forEach(r => replaceRange(r, t));
+  afterEdit(); runFind(); toast(n + ' remplacement' + (n > 1 ? 's' : ''), 'ok');
+}
+
+/* ---------- 12. COMPTEUR, ZOOM, THÈME, MODES ---------- */
+function getStats() {
+  const t = editor.innerText.replace(/\u00a0/g, ' '), trimmed = t.trim();
+  return { words: trimmed ? trimmed.split(/\s+/).length : 0, chars: t.replace(/[\r\n]/g, '').length, noSpaces: t.replace(/\s/g, '').length, paras: t.split(/\n+/).filter(l => l.trim()).length };
+}
+function updateWordCount() {
+  if (!hasDoc()) return;
+  const s = getStats(), pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+  $('#sbWords').textContent = pl(s.words, 'mot'); $('#sbChars').textContent = pl(s.chars, 'caractère'); $('#sbNS').textContent = s.noSpaces + ' sans espaces'; $('#sbParas').textContent = pl(s.paras, 'paragraphe');
+  const pages = Math.max(1, Math.ceil(editor.offsetHeight / editor.offsetWidth / 1.4142 - 0.02)); $('#sbPages').textContent = pages > 1 ? pages + ' pages' : 'Page 1';
+}
+function openStats() {
+  if (!hasDoc()) return; const s = getStats();
+  const cell = (n, l) => el('div', {}, el('b', {}, String(n)), l);
+  openModal({ title: 'Compteur de mots', body: el('div', { class: 'stats' }, cell(s.words, 'mots'), cell(s.chars, 'caractères'), cell(s.noSpaces, 'caractères sans espaces'), cell(s.paras, 'paragraphes')), actions: [{ label: 'Fermer', kind: 'primary' }] });
+}
+function setZoom(z) { state.zoom = z; editor.style.zoom = z / 100; $('#zoomSel').value = z; hideImgSel(); }
+function zoomStep(d) {
+  const i = ZOOMS.reduce((b, z, k) => Math.abs(z - state.zoom) < Math.abs(ZOOMS[b] - state.zoom) ? k : b, 0);
+  setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, i + d))]);
+}
+function currentTheme() { const t = state.settings.theme; return t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t; }
+function applyTheme() {
+  const t = currentTheme(); document.documentElement.dataset.theme = t;
+  $('#btnTheme').innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
+}
+function setTheme(t) { state.settings.theme = t; saveSettings(); applyTheme(); }
+function toggleDarkMode() { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); }
+function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => toast('Plein écran indisponible', 'error')); }
+function toggleFocusMode() { const on = document.body.classList.toggle('focus'); if (on) { toast('Mode concentration : Échap pour quitter'); editor.focus(); } hideImgSel(); }
+function toggleBodyClass(c) { document.body.classList.toggle(c); }
+
+/* ---------- 13. PARAMÈTRES ---------- */
+function saveSettings() { MaxStore.set('maxtext.settings', state.settings); }
+function applySettings() {
+  const s = state.settings, st = document.documentElement.style;
+  editor.style.setProperty('--df', s.font); editor.style.setProperty('--ds', s.size + 'px'); editor.style.setProperty('--lh', s.lineHeight); editor.style.setProperty('--page-w', s.pageWidth + 'px');
+  if (!document.body.classList.contains('focus')) editor.style.removeProperty('--none');
+  if (hasDoc()) updateWordCount();
+}
+function openSettings() {
+  const s = state.settings;
+  const field = (label, ctrl) => el('div', { class: 'field' }, el('span', {}, label), ctrl);
+  const sel = (opts, val, f, label) => { const c = el('select', { 'aria-label': label }, opts.map(([v, l]) => el('option', { value: v }, l))); c.value = val; c.onchange = () => f(c.value); return c; };
+  const set = (k, v) => { s[k] = v; saveSettings(); applySettings(); };
+  const seg = el('div', { class: 'seg' }); const segBtns = [['light', 'Clair'], ['dark', 'Sombre'], ['system', 'Système']].map(([v, l]) => {
+    const b = el('button', { type: 'button', class: 'btn' + (s.theme === v ? ' sel' : ''), onclick: () => { setTheme(v); segBtns.forEach(x => x.classList.toggle('sel', x === b)); } }, l); return b; });
+  seg.append(...segBtns);
+  const auto = el('input', { type: 'checkbox', id: 'stAuto', 'aria-label': 'Sauvegarde automatique' }); auto.checked = s.autosave; auto.onchange = () => set('autosave', auto.checked);
+  const spl = el('input', { type: 'checkbox', id: 'stSplash' }); spl.checked = s.splash; spl.onchange = () => set('splash', spl.checked);
+  const sz = el('input', { type: 'number', min: 8, max: 72, value: s.size, 'aria-label': 'Taille par défaut' }); sz.onchange = () => set('size', Math.min(72, Math.max(8, +sz.value || 16)));
+  const body = el('div', {},
+    el('h3', { class: 'sec' }, 'Apparence'), field('Thème', seg),
+    el('div', { class: 'inline' }, el('label', { for: 'stSplash' }, 'Animation de démarrage'), spl),
+    el('h3', { class: 'sec' }, 'Éditeur'),
+    el('div', { class: 'inline' }, field('Police par défaut', sel(FONTS.map(f => [f, f]), s.font, v => set('font', v), 'Police par défaut')), field('Taille par défaut (px)', sz)),
+    el('div', { class: 'inline' }, field('Interligne', sel([[1, '1,0'], [1.15, '1,15'], [1.5, '1,5'], [2, '2,0']], s.lineHeight, v => set('lineHeight', +v), 'Interligne')),
+      field('Largeur de page', sel([[680, 'Étroite'], [794, 'A4'], [960, 'Large']], s.pageWidth, v => set('pageWidth', +v), 'Largeur de page'))),
+    el('h3', { class: 'sec' }, 'Sauvegarde'),
+    el('div', { class: 'inline' }, el('label', { for: 'stAuto' }, 'Sauvegarde automatique'), auto),
+    field('Intervalle', sel([[1000, '1 seconde'], [1500, '1,5 seconde'], [3000, '3 secondes'], [10000, '10 secondes']], s.interval, v => set('interval', +v), 'Intervalle de sauvegarde')),
+    el('h3', { class: 'sec' }, 'Application'),
+    el('p', {}, el('b', {}, 'MaxText ' + APP_VERSION)), el('p', { class: 'muted' }, 'Traitement de texte local, conçu pour devenir une application de MaxOS. Stockage : navigateur (adaptateur MaxStore, remplaçable par l\'API MaxOS).'));
+  openModal({ title: 'Paramètres', wide: true, body, actions: [{ label: 'Fermer', kind: 'primary' }] });
+}
+function openProfile() {
+  openModal({ title: 'Profil', body: el('div', {}, el('p', {}, el('b', {}, 'Utilisateur MaxText')), el('p', { class: 'muted' }, 'Profil local fictif. La connexion à un compte MaxOS viendra dans une future version.')), actions: [{ label: 'Fermer', kind: 'primary' }] });
+}
+
+/* ---------- 14. EXPORT / IMPORT / IMPRESSION ---------- */
+const safeName = t => (t || 'document').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'document';
+function download(name, mime, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime + ';charset=utf-8' }));
+  const a = el('a', { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function buildHtmlFile(title, body) {
+  return `<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{max-width:794px;margin:40px auto;padding:0 24px;font:16px/1.5 Arial,sans-serif;color:#1a1a1a}table{border-collapse:collapse;width:100%}td,th{border:1px solid #c5cbd6;padding:6px 10px}th{background:#eef2f8}img{max-width:100%;height:auto}pre{background:#f3f4f6;padding:12px;white-space:pre-wrap}blockquote:not([style]){border-left:3px solid #2563eb;padding-left:1em;color:#4b5563;font-style:italic}</style></head><body>\n${body}\n</body></html>`;
+}
+function exportDocument(fmt) {
+  if (!hasDoc()) return; saveDocument();
+  const title = state.docs[state.currentId].title, base = safeName(title);
+  if (fmt === 'txt') download(base + '.txt', 'text/plain', editor.innerText);
+  else if (fmt === 'html') download(base + '.html', 'text/html', buildHtmlFile(title, editor.innerHTML));
+  else { toast('Dans la fenêtre d\'impression, choisissez « Enregistrer au format PDF »'); setTimeout(() => window.print(), 400); return; }
+  toast('Document exporté', 'ok');
+}
+function openExport() {
+  if (!hasDoc()) return;
+  const opt = (fmt, l, d) => el('button', { type: 'button', class: 'btn', onclick: () => { m.close(); exportDocument(fmt); } }, el('b', {}, l), el('small', {}, d));
+  const m = openModal({ title: 'Exporter', body: el('div', { class: 'bigopts' }, opt('txt', 'Texte brut (.txt)', 'Contenu sans mise en forme'), opt('html', 'Page web (.html)', 'Mise en forme et images conservées'), opt('pdf', 'PDF', 'Via l\'impression du navigateur : titres, tableaux, images')), actions: [{ label: 'Annuler' }] });
+}
+function printDocument() { if (!hasDoc()) return; saveDocument(); window.print(); }
+function importFile(file) {
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) return toast('Fichier trop volumineux (5 Mo max)', 'error');
+  const fr = new FileReader();
+  fr.onload = () => {
+    const raw = String(fr.result), isHtml = /\.html?$/i.test(file.name) || file.type === 'text/html';
+    const html = isHtml ? sanitizeHtml(raw) : raw.split(/\r?\n/).map(l => '<p>' + (l ? escapeHtml(l) : '<br>') + '</p>').join('');
+    loadDocument(createDocument(file.name.replace(/\.[^.]+$/, '') || 'Document importé', html || '<p><br></p>')); toast('Document importé', 'ok');
+  };
+  fr.onerror = () => toast('Lecture du fichier impossible', 'error'); fr.readAsText(file);
+}
+
+/* ---------- 15. MENUS ---------- */
+const I = (l, k, f, chk) => ({ l, k, f, chk });
+const focusCtl = id => () => { if (!hasDoc()) return; if (!$('#toolbar').offsetParent) { document.body.classList.remove('no-toolbar'); } $(id).focus(); };
+const MENUS = {
+  'Fichier': [I('Nouveau', 'Ctrl+N', newDocument), I('Ouvrir…', 'Ctrl+O', openManager), I('Enregistrer', 'Ctrl+S', () => saveDocument(true)), I('Enregistrer sous…', 'Ctrl+Maj+S', saveAs), I('Renommer…', '', renameCurrent), '-',
+    I('Importer…', '', () => $('#fileImport').click()), I('Exporter…', '', openExport), I('Imprimer', 'Ctrl+P', printDocument), '-', I('Fermer', '', closeDocument)],
+  'Édition': [I('Annuler', 'Ctrl+Z', () => exec('undo')), I('Rétablir', 'Ctrl+Y', () => exec('redo')), '-', I('Couper', 'Ctrl+X', () => { restoreSelection(); document.execCommand('cut'); afterEdit(); }),
+    I('Copier', 'Ctrl+C', () => { restoreSelection(); document.execCommand('copy'); }), I('Coller', 'Ctrl+V', pasteFromClipboard), I('Tout sélectionner', 'Ctrl+A', () => { restoreSelection(); document.execCommand('selectAll'); }), '-',
+    I('Rechercher', 'Ctrl+F', () => openFind(false)), I('Remplacer', 'Ctrl+H', () => openFind(true))],
+  'Affichage': [I('Zoom +', '', () => zoomStep(1)), I('Zoom −', '', () => zoomStep(-1)), I('Zoom 100 %', '', () => setZoom(100)), '-',
+    I('Mode sombre', '', () => setTheme('dark'), () => currentTheme() === 'dark'), I('Mode clair', '', () => setTheme('light'), () => currentTheme() === 'light'), I('Plein écran', 'F11', toggleFullscreen), '-',
+    I('Afficher la barre d\'outils', '', () => toggleBodyClass('no-toolbar'), () => !document.body.classList.contains('no-toolbar')), I('Afficher la barre d\'état', '', () => toggleBodyClass('no-status'), () => !document.body.classList.contains('no-status'))],
+  'Insertion': [I('Image…', '', insertImage), I('Tableau…', '', openTableModal), I('Lien…', '', insertLink), I('Ligne horizontale', '', () => exec('insertHorizontalRule')), I('Date', '', insertDate), I('Symbole…', '', openSymbols)],
+  'Format': [I('Police…', '', focusCtl('#tb-font')), I('Taille…', '', focusCtl('#tb-size')), '-', I('Gras', 'Ctrl+B', () => exec('bold')), I('Italique', 'Ctrl+I', () => exec('italic')), I('Souligné', 'Ctrl+U', () => exec('underline')),
+    I('Barré', '', () => exec('strikeThrough')), I('Exposant', '', () => exec('superscript')), I('Indice', '', () => exec('subscript')), '-',
+    I('Couleur du texte…', '', () => pickTextColor($('#tb-fore'))), I('Couleur de surlignage…', '', () => pickHighlight($('#tb-back'))), '-',
+    I('Aligner à gauche', '', () => exec('justifyLeft')), I('Centrer', '', () => exec('justifyCenter')), I('Aligner à droite', '', () => exec('justifyRight')), I('Justifier', '', () => exec('justifyFull')), '-',
+    I('Interligne 1,0', '', () => setLineHeight(1)), I('Interligne 1,15', '', () => setLineHeight(1.15)), I('Interligne 1,5', '', () => setLineHeight(1.5)), I('Interligne 2,0', '', () => setLineHeight(2)), '-',
+    I('Liste à puces', '', () => exec('insertUnorderedList')), I('Liste numérotée', '', () => exec('insertOrderedList'))],
+  'Outils': [I('Compteur de mots…', '', openStats), I('Recherche', 'Ctrl+F', () => openFind(false)), I('Remplacement', 'Ctrl+H', () => openFind(true)), I('Mode concentration', '', toggleFocusMode), '-', I('Paramètres…', '', openSettings)]
+};
+function closeMenus() {
+  if (!state.menu) return false;
+  state.menu.menu.classList.remove('open'); state.menu.btn.setAttribute('aria-expanded', 'false'); state.menu = null; return true;
+}
+function openMenu(btn, menu) {
+  closeMenus();
+  menu.querySelectorAll('.mi').forEach(b => { if (b._chk) b.firstChild.textContent = b._chk() ? '✓' : ''; });
+  const r = btn.getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - 260) + 'px'; menu.style.top = r.bottom + 'px';
+  menu.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); state.menu = { btn, menu };
+}
+function buildMenus() {
+  const bar = $('#menubar');
+  const names = Object.keys(MENUS);
+  names.forEach((name, idx) => {
+    const btn = el('button', { class: 'mbtn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, name);
+    const menu = el('div', { class: 'menu', role: 'menu', 'aria-label': name });
+    MENUS[name].forEach(it => {
+      if (it === '-') return menu.append(el('div', { class: 'msep', role: 'separator' }));
+      const b = el('button', { class: 'mi', type: 'button', role: 'menuitem', onclick: () => { closeMenus(); it.f(); } }, el('span', { class: 'ck' }), el('span', { class: 'ml' }, it.l), el('span', { class: 'mk' }, it.k));
+      if (it.chk) b._chk = it.chk; menu.append(b);
+    });
+    menu.addEventListener('mousedown', e => e.preventDefault());
+    menu.addEventListener('keydown', e => {
+      const items = [...menu.querySelectorAll('.mi')], i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = bar.children[(idx + (e.key === 'ArrowRight' ? 1 : names.length - 1)) % names.length]; n.click(); menu.parentNode && state.menu && state.menu.menu.querySelector('.mi').focus(); }
+    });
+    btn.addEventListener('click', () => { if (state.menu && state.menu.btn === btn) closeMenus(); else openMenu(btn, menu); });
+    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); openMenu(btn, menu); menu.querySelector('.mi').focus(); } });
+    btn.addEventListener('mouseenter', () => { if (state.menu && state.menu.btn !== btn) openMenu(btn, menu); });
+    bar.append(btn); document.body.append(menu);
+  });
+}
+
+/* ---------- 16. ÉVÉNEMENTS ---------- */
+function handleEscape(e) {
+  if (modalStack.length) { modalStack[modalStack.length - 1].close(); e.preventDefault(); return; }
+  if (closePopover() || closeMenus()) return;
+  if (findOpen()) { closeFind(); editor.focus(); return; }
+  if (state.selImg) { hideImgSel(); return; }
+  if (document.body.classList.contains('focus')) toggleFocusMode();
+}
+function caretFromPoint(x, y) {
+  if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+  const p = document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+  if (!p) return null; const r = document.createRange(); r.setStart(p.offsetNode, p.offset); r.collapse(true); return r;
+}
+function bindEvents() {
+  document.querySelectorAll('[data-icon]').forEach(b => { b.innerHTML = icon(b.dataset.icon); });
+  document.querySelectorAll('[data-logo]').forEach(b => { b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icons.logo}</svg>`; });
+  $('#btnSearch').onclick = () => openFind(false); $('#btnTheme').onclick = toggleDarkMode; $('#btnFull').onclick = toggleFullscreen;
+  $('#btnSettings').onclick = openSettings; $('#btnProfile').onclick = openProfile; $('#btnClose').onclick = closeDocument; $('#exitFocus').onclick = toggleFocusMode;
+  $('#emptyNew').onclick = newDocument; $('#emptyOpen').onclick = openManager;
+  $('#docTitle').addEventListener('change', e => { if (hasDoc()) renameDocument(state.currentId, e.target.value); });
+  $('#docTitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#fileImg').onchange = e => { const f = e.target.files[0]; if (f) insertImageFile(f); e.target.value = ''; };
+  $('#fileImport').onchange = e => { importFile(e.target.files[0]); e.target.value = ''; };
+  // zoom
+  ZOOMS.forEach(z => $('#zoomSel').append(el('option', { value: z }, z + ' %'))); $('#zoomSel').value = 100;
+  $('#zoomSel').onchange = e => setZoom(+e.target.value); $('#zoomIn').onclick = () => zoomStep(1); $('#zoomOut').onclick = () => zoomStep(-1);
+  // recherche
+  $('#findInput').addEventListener('input', () => runFind());
+  $('#findInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); } });
+  $('#findNext').onclick = () => findStep(1); $('#findPrev').onclick = () => findStep(-1); $('#findClose').onclick = closeFind;
+  $('#findCase').onclick = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); b.classList.toggle('on'); runFind(); };
+  $('#replOne').onclick = replaceOne; $('#replAll').onclick = replaceAll;
+  // éditeur
+  editor.addEventListener('input', () => { ensureContent(); hideImgSel(); afterEdit(); });
+  editor.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (a && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const u = a.getAttribute('href'); if (isSafeUrl(u)) window.open(u, '_blank', 'noopener,noreferrer'); return; }
+    if (e.target.tagName === 'IMG') selectImage(e.target); else hideImgSel();
+  });
+  editor.addEventListener('paste', e => {
+    const cd = e.clipboardData; if (!cd) return;
+    const img = [...cd.files].find(f => f.type.startsWith('image/')); if (img) { e.preventDefault(); insertImageFile(img); return; }
+    const html = cd.getData('text/html');
+    if (html) { e.preventDefault(); document.execCommand('insertHTML', false, sanitizeHtml(html)); afterEdit(); }
+  });
+  editor.addEventListener('dragover', e => e.preventDefault());
+  editor.addEventListener('drop', e => {
+    const dt = e.dataTransfer; if (!dt) return;
+    const img = [...dt.files].find(f => f.type.startsWith('image/'));
+    const r = caretFromPoint(e.clientX, e.clientY);
+    if (img) { e.preventDefault(); if (r) state.savedRange = r; insertImageFile(img); return; }
+    const html = dt.getData('text/html');
+    if (html) { e.preventDefault(); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); } document.execCommand('insertHTML', false, sanitizeHtml(html)); afterEdit(); }
+  });
+  editor.addEventListener('keydown', e => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selImg && getSelection().isCollapsed) { e.preventDefault(); deleteSelectedImage(); return; }
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const s = getSelection(), n = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement), cell = n && n.closest('td,th');
+    if (cell) {   // navigation entre cellules, nouvelle ligne en fin de tableau
+      const table = cell.closest('table'), cells = [...table.querySelectorAll('td,th')]; let next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)];
+      if (!next && !e.shiftKey) { const row = cell.parentElement.cloneNode(true); row.querySelectorAll('td,th').forEach(c => { c.outerHTML = '<td><br></td>'; }); cell.parentElement.after(row); next = row.firstElementChild; afterEdit(); }
+      if (next) { const r = document.createRange(); r.selectNodeContents(next); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+    } else if (n && n.closest('li')) exec(e.shiftKey ? 'outdent' : 'indent');
+    else if (!e.shiftKey) document.execCommand('insertText', false, '\u00a0\u00a0\u00a0\u00a0');
+  });
+  $('#stage').addEventListener('scroll', updateImgSel, { passive: true }); addEventListener('resize', () => { updateImgSel(); closeMenus(); });
+  // global : raccourcis, fermeture des menus/popovers
+  document.addEventListener('pointerdown', e => {
+    if (popEl && !popEl.contains(e.target) && !e.target.closest('#toolbar')) closePopover();
+    if (state.menu && !e.target.closest('.menu,.mbtn')) closeMenus();
+    if (state.selImg && !e.target.closest('#imgbar,#page')) hideImgSel();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') return handleEscape(e);
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (e.altKey && !mod && k === 'n') { e.preventDefault(); return newDocument(); }
+    if (!mod || e.altKey) return;
+    const actions = { s: () => e.shiftKey ? saveAs() : saveDocument(true), o: openManager, p: printDocument, f: () => openFind(false), h: () => openFind(true), n: newDocument };
+    if (actions[k]) { e.preventDefault(); actions[k](); }
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (state.settings.theme === 'system') applyTheme(); });
+  // sauvegarde de sécurité
+  addEventListener('beforeunload', e => { if (!state.dirty) return; if (state.settings.autosave) saveDocument(); else { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state.dirty && state.settings.autosave) saveDocument(); });
+}
+
+/* ---------- 17. DOCUMENT DE DÉMONSTRATION & DÉMARRAGE ---------- */
+const WELCOME_HTML = `<h1>Bienvenue dans MaxText</h1><p><i>Votre espace d'écriture.</i></p>
+<p>MaxText est un traitement de texte qui fonctionne entièrement dans votre navigateur : vos documents sont enregistrés automatiquement sur cet appareil.</p>
+<h2>Pour commencer</h2><ul><li>Écrivez directement sur la page et mettez en forme avec la barre d'outils.</li><li>Insérez des images, des tableaux et des liens depuis le menu <b>Insertion</b>.</li><li>Retrouvez tous vos documents dans <b>Fichier › Ouvrir</b>.</li></ul>
+<h2>Raccourcis utiles</h2><table><tbody><tr><th>Action</th><th>Raccourci</th></tr><tr><td>Enregistrer</td><td>Ctrl + S</td></tr><tr><td>Rechercher / Remplacer</td><td>Ctrl + F / Ctrl + H</td></tr><tr><td>Imprimer</td><td>Ctrl + P</td></tr></tbody></table>
+<blockquote>Astuce : le mode concentration (menu Outils) masque tout sauf la page.</blockquote>
+<p>Vous pouvez supprimer ce document de démonstration à tout moment.</p>`;
+
+function init() {
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+  applyTheme(); buildToolbar(); buildMenus(); bindEvents(); applyTheme(); applySettings();
+  state.docs = MaxStore.get('maxtext.docs', {});
+  if (!MaxStore.get('maxtext.init', false)) {
+    MaxStore.set('maxtext.init', true);
+    if (!Object.keys(state.docs).length) MaxStore.set('maxtext.current', createDocument('Bienvenue dans MaxText', WELCOME_HTML));
+  }
+  const cur = MaxStore.get('maxtext.current', null), list = recentDocs();
+  if (cur && state.docs[cur]) loadDocument(cur); else if (list.length) loadDocument(list[0].id); else showEmpty();
+  // écran de démarrage très court (désactivable dans les paramètres)
+  const sp = $('#splash');
+  if (state.settings.splash) setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }, 900); else sp.remove();
+}
+init();
+</script>
+</body>
+</html>
